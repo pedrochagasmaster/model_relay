@@ -14,7 +14,7 @@ Este projeto permite rodar um servidor [OpenCode](https://opencode.ai) em um not
 │   (servidor)        │    100.x.y.z:4096                │ (cliente)           │
 │                     │                                   │                     │
 │  ┌───────────────┐  │                                   │  ┌───────────────┐  │
-│  │ opencode web  │  │                                   │  │   Browser     │  │
+│  │opencode serve │  │                                   │  │ CLI ou Agent  │  │
 │  │ --hostname    │  │                                   │  │   ou Agent    │  │
 │  │ 100.x.y.z     │  │                                   │  └───────────────┘  │
 │  └───────────────┘  │                                   │                     │
@@ -40,6 +40,7 @@ cd model_relay
 # Configure
 export OPENCODE_HOST="100.73.193.45"  # seu IP Tailnet
 export OPENCODE_PORT="4096"
+export OPENCODE_SERVER_MODE="serve"
 export OPENCODE_SERVER_PASSWORD="senha-muito-segura-aqui"
 
 # Inicie o servidor
@@ -74,10 +75,13 @@ cd model_relay
 | Firewall restritivo no corp | SSH tunnel | Quando portas locais são bloqueadas. |
 | Política de segurança | SSH tunnel | Quando equipe de segurança prefere SSH. |
 
-**Nota:** O servidor OpenCode nativamente não tem autenticação HTTP. A segurança vem de:
+**Nota:** Para usar `opencode-remote` com `OPENCODE_API_URL`, o servidor precisa rodar em modo `serve`. O modo `web` continua útil para abrir a interface no navegador, mas ele responde HTML e faz o cliente remoto falhar ao tentar parsear JSON.
+
+**Nota:** A segurança principal vem de:
 1. Bind no IP Tailnet específico (não 0.0.0.0)
 2. Tailnet é uma rede privada criptografada
 3. Controle de acesso via Tailscale ACLs
+4. `OPENCODE_SERVER_PASSWORD` habilita HTTP basic auth em `serve` e `web`
 
 ### Por que não 0.0.0.0?
 
@@ -102,7 +106,7 @@ No notebook servidor, pressione `Ctrl+C` no terminal onde o servidor está rodan
 Para garantir que não há processos órfãos:
 
 ```bash
-pkill -f "opencode web"
+pkill -f "opencode (serve|web)"
 ```
 
 ## Como Trocar Porta e Senha
@@ -116,7 +120,7 @@ export OPENCODE_PORT="4097"  # ou qualquer porta livre
 
 ### Senha/Autenticação
 
-O OpenCode web server **não possui autenticação nativa por senha**. A segurança é garantida por:
+O servidor OpenCode suporta `OPENCODE_SERVER_PASSWORD` para HTTP basic auth. Mesmo com senha, mantenha:
 
 1. **Tailnet privada:** apenas dispositivos autorizados na sua tailnet acessam
 2. **Tailscale ACLs:** você pode restringir quais dispositivos falam com quais

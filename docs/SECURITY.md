@@ -20,10 +20,10 @@ Bind em `0.0.0.0` significa "escute em todas as interfaces de rede disponíveis"
 
 ```bash
 # PERIGOSO - expõe em todas as redes
-opencode web --hostname 0.0.0.0 --port 4096
+opencode serve --hostname 0.0.0.0 --port 4096
 
 # SEGURO - expõe apenas na Tailnet
-opencode web --hostname 100.73.193.45 --port 4096
+opencode serve --hostname 100.73.193.45 --port 4096
 ```
 
 ### Interfaces típicas de um notebook:
@@ -58,7 +58,7 @@ tailscale funnel 4096
 
 ### OpenCode Nativo
 
-O comando `opencode web` **não possui autenticação HTTP**. A segurança depende de:
+Os comandos `opencode serve` e `opencode web` aceitam `OPENCODE_SERVER_PASSWORD` para HTTP basic auth. A segurança ainda depende de:
 
 1. **Tailnet como VPN:** apenas dispositivos autorizados acessam
 2. **Tailscale ACLs:** controle granular de quem fala com quem
@@ -238,7 +238,7 @@ echo "=== Scan Complete ==="
 
 1. **Imediato:** Pare o servidor
    ```bash
-   pkill -f "opencode web"
+   pkill -f "opencode (serve|web)"
    ```
 
 2. **Verifique:** Confirme o que estava exposto

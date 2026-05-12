@@ -115,6 +115,14 @@ if command -v opencode >/dev/null 2>&1; then
     opencode auth list 2>/dev/null || echo "  (unable to check)"
     echo ""
 
+    echo "Serve Command Available:"
+    if opencode serve --help >/dev/null 2>&1; then
+        echo "  YES"
+    else
+        echo "  NO or error"
+    fi
+    echo ""
+
     echo "Web Command Available:"
     if opencode web --help >/dev/null 2>&1; then
         echo "  YES"
@@ -171,7 +179,7 @@ echo ""
 echo "[6/7] Variáveis de Ambiente Configuradas"
 echo "----------------------------------------"
 
-ENV_VARS=("OPENCODE_HOST" "OPENCODE_PORT" "OPENCODE_SERVER_PASSWORD" "OPENAI_API_KEY" "GROQ_API_KEY")
+ENV_VARS=("OPENCODE_HOST" "OPENCODE_PORT" "OPENCODE_SERVER_MODE" "OPENCODE_SERVER_PASSWORD" "OPENAI_API_KEY" "GROQ_API_KEY")
 
 for var in "${ENV_VARS[@]}"; do
     value="${!var:-}"

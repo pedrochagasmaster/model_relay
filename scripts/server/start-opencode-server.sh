@@ -16,8 +16,7 @@ set -euo pipefail
 
 PORT="${OPENCODE_PORT:-4096}"
 HOST="${OPENCODE_HOST:-}"
-# Nota: OPENCODE_SERVER_PASSWORD não é usado pelo opencode nativo,
-# mas mantemos a variável para futura implementação com nginx/basic_auth
+MODE="${OPENCODE_SERVER_MODE:-serve}"
 PASSWORD="${OPENCODE_SERVER_PASSWORD:-}"
 
 # -----------------------------------------------------------------------------
@@ -120,16 +119,22 @@ if command -v ss >/dev/null 2>&1; then
     fi
 fi
 
+if [[ "$MODE" != "serve" ]] && [[ "$MODE" != "web" ]]; then
+    echo "❌ ERROR: OPENCODE_SERVER_MODE inválido: $MODE"
+    echo "   Use 'serve' para API headless ou 'web' para a interface web"
+    exit 1
+fi
+
 # Nota sobre senha
 echo ""
 if [ -n "$PASSWORD" ]; then
     echo "ℹ️  OPENCODE_SERVER_PASSWORD está configurado."
-    echo "   Nota: OpenCode nativo não usa senha HTTP."
-    echo "   Segurança vem do bind no IP Tailnet + Tailscale ACLs."
+    echo "   OpenCode habilitará HTTP basic auth no servidor."
+    echo "   Segurança adicional: bind no IP Tailnet + Tailscale ACLs."
 else
     echo "ℹ️  OPENCODE_SERVER_PASSWORD não configurado."
-    echo "   OpenCode nativo não requer senha."
-    echo "   Segurança: bind no IP Tailnet + Tailscale ACLs."
+    echo "   O servidor ficará sem HTTP basic auth."
+    echo "   Segurança restante: bind no IP Tailnet + Tailscale ACLs."
     echo ""
     echo "   Se precisar de autenticação adicional, use:"
     echo "   - SSH tunnel (scripts/corp/connect-opencode.ps1 -UseSshTunnel)"
@@ -147,6 +152,7 @@ echo "=========================================="
 echo "Host:     $HOST"
 echo "Port:     $PORT"
 echo "URL:      http://$HOST:$PORT"
+echo "Mode:     $MODE"
 echo "=========================================="
 echo ""
 
@@ -154,7 +160,13 @@ echo ""
 # Iniciar servidor
 # -----------------------------------------------------------------------------
 
-echo "🚀 Iniciando OpenCode web server..."
+if [ "$MODE" = "serve" ]; then
+    echo "🚀 Iniciando OpenCode API server..."
+    echo "   Uso recomendado para opencode remoto e OPENCODE_API_URL"
+else
+    echo "🚀 Iniciando OpenCode web server..."
+    echo "   Uso recomendado para acesso via browser"
+fi
 echo "   Pressione Ctrl+C para parar"
 echo ""
 
@@ -167,5 +179,4 @@ echo ""
 trap cleanup INT TERM
 
 # Iniciar opencode
-# Nota: opencode web não tem opção de senha nativa
-exec opencode web --hostname "$HOST" --port "$PORT"
+exec opencode "$MODE" --hostname "$HOST" --port "$PORT"

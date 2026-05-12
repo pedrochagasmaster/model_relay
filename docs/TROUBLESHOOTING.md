@@ -12,6 +12,7 @@
 8. [Corporate notebook bloqueando Tailscale](#corporate-notebook-bloqueando-tailscale)
 9. [Alternativa com SSH tunnel](#alternativa-com-ssh-tunnel)
 10. [Diferença entre servidor rodando e autenticação](#diferença-entre-servidor-rodando-e-autenticação)
+11. [Erro JSON Parse: Unrecognized token '<'](#erro-json-parse-unrecognized-token-)
 
 ---
 
@@ -179,7 +180,7 @@ ERROR: OPENCODE_SERVER_PASSWORD is not set
 ```
 
 ### IMPORTANTE
-**O OpenCode web server nativo NÃO suporta autenticação por senha HTTP.** Esta mensagem de erro vem do script de inicialização como lembrete de segurança.
+`OPENCODE_SERVER_PASSWORD` habilita HTTP basic auth. Se essa variável não estiver definida, o servidor sobe sem senha.
 
 ### Solução
 
@@ -205,7 +206,7 @@ export OPENCODE_SERVER_PASSWORD="tailnet-only-security"
 
 ### Sintomas
 ```bash
-curl http://100.73.193.45:4096
+curl http://100.73.193.45:4096/global/health
 # "Connection refused" ou timeout
 ```
 
@@ -330,7 +331,7 @@ tailscale up
 # No notebook corporativo
 ssh -N -L 4096:127.0.0.1:4096 pedro@100.73.193.45
 
-# Acesse no browser: http://127.0.0.1:4096
+# Use o cliente remoto contra: http://127.0.0.1:4096
 ```
 
 Flags:
@@ -364,16 +365,16 @@ Ou use o script PowerShell:
 
 | Componente | Função | Onde configura |
 |------------|--------|----------------|
-| **Servidor OpenCode** | Recebe requisições HTTP | `opencode web` |
+| **Servidor OpenCode** | Recebe requisições HTTP | `opencode serve` |
 | **Autenticação de providers** | Acessar APIs de modelos | `opencode auth` |
 
 ### Verificar servidor
 
 ```bash
 # Servidor está rodando?
-curl http://100.73.193.45:4096
+curl http://100.73.193.45:4096/global/health
 
-# Deve retornar HTML da interface web
+# Deve retornar JSON com healthy=true
 ```
 
 ### Verificar autenticação
@@ -410,10 +411,10 @@ opencode auth list
 ./scripts/server/start-opencode-server.sh
 
 # 3. Teste conectividade
-curl http://100.73.193.45:4096
+curl http://100.73.193.45:4096/global/health
 
-# 4. Acesse via browser e tente usar um modelo
-# Se falhar, verifique console do browser (F12) e logs do servidor
+# 4. Rode o cliente remoto e tente listar modelos
+# Se falhar, verifique logs do servidor
 ```
 
 ---
@@ -424,7 +425,45 @@ curl http://100.73.193.45:4096
 
 ```bash
 # Com logs detalhados
-opencode web --hostname 100.73.193.45 --port 4096 --log-level DEBUG
+opencode serve --hostname 100.73.193.45 --port 4096
+
+---
+
+## Erro JSON Parse: Unrecognized token '<'
+
+### Sintomas
+```text
+config.providers: SyntaxError: JSON Parse error: Unrecognized token '<'
+provider.list: SyntaxError: JSON Parse error: Unrecognized token '<'
+```
+
+### Causa
+O servidor remoto está em modo `opencode web`, então endpoints como `/api/config/providers` e `/api/models` retornam HTML da UI. O cliente remoto espera JSON e quebra ao encontrar `<!doctype html>`.
+
+### Diagnóstico
+```powershell
+Invoke-WebRequest -Uri "http://127.0.0.1:4096/api/config/providers"
+```
+
+Se a resposta começar com `<!doctype html>`, o servidor está em `web`.
+
+### Solução
+```bash
+export OPENCODE_SERVER_MODE=serve
+./scripts/server/start-opencode-server.sh
+```
+
+Ou diretamente:
+```bash
+opencode serve --hostname 100.73.193.45 --port 4096
+```
+
+### Verificação
+```powershell
+Invoke-RestMethod -Uri "http://127.0.0.1:4096/global/health"
+```
+
+O esperado é um objeto JSON com `healthy: true`.
 ```
 
 ### Tailscale verbose

@@ -87,6 +87,7 @@ Preencha no `.env`:
 ```bash
 OPENCODE_HOST="$(tailscale ip -4 | head -1)"
 OPENCODE_PORT=4096
+OPENCODE_SERVER_MODE=serve
 ```
 
 ### 5. Iniciar o Servidor
@@ -104,7 +105,7 @@ Você deve ver:
 Host: 100.x.y.z
 Port: 4096
 URL: http://100.x.y.z:4096
-Starting opencode web server...
+Starting opencode API server...
 ```
 
 ---
@@ -244,7 +245,11 @@ Test-NetConnection -ComputerName 100.73.193.45 -Port 4096
 # Deve retornar: TcpTestSucceeded : True
 ```
 
-Abra o browser em `http://100.73.193.45:4096` e verifique se a interface OpenCode carrega.
+Para uso com `opencode-remote`, valide a API:
+
+```powershell
+Invoke-RestMethod -Uri "http://100.73.193.45:4096/global/health"
+```
 
 ---
 

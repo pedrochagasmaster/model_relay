@@ -168,9 +168,10 @@ if (-not $result.TcpTestSucceeded) {
 
 ## Armadilhas Comuns
 
-### OpenCode web server
+### OpenCode server
 
-- **NÃO tem autenticação HTTP nativa** - segurança é via Tailnet
+- Para clientes remotos (`OPENCODE_API_URL`), use `opencode serve`, não `opencode web`
+- `OPENCODE_SERVER_PASSWORD` habilita HTTP basic auth
 - Bind em `--hostname` requer IP específico, não "tailnet"
 - `--port 0` escolhe porta aleatória (evite, use porta explícita)
 
