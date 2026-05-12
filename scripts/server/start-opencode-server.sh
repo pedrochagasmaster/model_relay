@@ -168,4 +168,6 @@ trap cleanup INT TERM
 
 # Iniciar opencode
 # Nota: opencode web não tem opção de senha nativa
-exec opencode web --hostname "$HOST" --port "$PORT"
+# Use 'serve' for headless/API mode (not 'web' which is browser-only)
+# 'serve' allows remote CLI connections via 'opencode attach'
+exec opencode serve --hostname "$HOST" --port "$PORT"

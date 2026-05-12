@@ -11,7 +11,8 @@
 7. [Firewall local bloqueando](#firewall-local-bloqueando)
 8. [Corporate notebook bloqueando Tailscale](#corporate-notebook-bloqueando-tailscale)
 9. [Alternativa com SSH tunnel](#alternativa-com-ssh-tunnel)
-10. [Diferença entre servidor rodando e autenticação](#diferença-entre-servidor-rodando-e-autenticação)
+10. [Erro JSON Parse: Unrecognized token '<'](#erro-json-parse-unrecognized-token)
+11. [Diferença entre servidor rodando e autenticação](#diferença-entre-servidor-rodando-e-autenticação)
 
 ---
 
@@ -414,6 +415,77 @@ curl http://100.73.193.45:4096
 
 # 4. Acesse via browser e tente usar um modelo
 # Se falhar, verifique console do browser (F12) e logs do servidor
+```
+
+---
+
+## Erro JSON Parse: Unrecognized token '<'
+
+### Sintomas
+
+Ao tentar usar `opencode` no notebook corporativo:
+```
+config.providers: SyntaxError: JSON Parse error: Unrecognized token '<'
+provider.list: SyntaxError: JSON Parse error: Unrecognized token '<'
+```
+
+### Causa
+
+O servidor está rodando `opencode web` em vez de `opencode serve`.
+
+- `opencode web` serve uma interface web (SPA) que retorna HTML para todas as rotas
+- O CLI remoto espera APIs JSON em endpoints como `/api/config/providers`
+- Quando recebe HTML em vez de JSON, o parser falha com erro de token `<`
+
+### Solução
+
+**No servidor (notebook pessoal):**
+
+```bash
+# 1. Pare o servidor atual
+pkill -f "opencode web"
+
+# 2. Inicie com 'serve' (modo headless/API)
+opencode serve --hostname 127.0.0.1 --port 4096
+
+# Ou use o script atualizado:
+./scripts/server/start-opencode-server.sh
+```
+
+**No cliente (notebook corporativo):**
+
+```powershell
+# Use 'opencode attach' em vez de tentar configurar variáveis de ambiente
+opencode attach http://127.0.0.1:4096
+```
+
+### Verificação
+
+Teste se o servidor retorna JSON (não HTML):
+
+```bash
+# Deve retornar JSON com providers
+curl http://127.0.0.1:4096/config/providers | head -c 100
+
+# Resposta correta: {"providers":[...]}
+# Resposta incorreta: <!doctype html>...
+```
+
+### Diferença entre web e serve
+
+| Comando | Propósito | CLI remoto |
+|---------|-----------|------------|
+| `opencode web` | Interface web para browser | ❌ Não funciona (retorna HTML) |
+| `opencode serve` | API server headless | ✅ Funciona (retorna JSON) |
+
+### Fluxo correto
+
+```
+Servidor: opencode serve --hostname 127.0.0.1 --port 4096
+                ↓
+Tunnel:  ssh -L 4096:127.0.0.1:4096 user@server-ip
+                ↓
+Cliente:  opencode attach http://127.0.0.1:4096
 ```
 
 ---
