@@ -1,0 +1,24 @@
+# model_relay server state
+# Updated: 2026-05-12 09:37:00-03:00
+# MODE: SSH Tunnel (localhost only)
+
+STATUS=running
+PID=786027
+URL=http://127.0.0.1:4096
+HOST=127.0.0.1
+PORT=4096
+LOCAL_IP=192.168.15.17
+SSH_PORT=22
+STARTED=2026-05-12T09:37:00-03:00
+PROCESS=opencode web
+LOG=/tmp/opencode-server.log
+
+# Access via SSH tunnel from corporate:
+# ssh -N -L 4096:127.0.0.1:4096 pedro@192.168.15.17
+
+# To stop:
+# kill 786027
+
+# To check:
+# ps -p 786027
+# curl http://127.0.0.1:4096
