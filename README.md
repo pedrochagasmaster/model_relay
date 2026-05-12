@@ -1,28 +1,51 @@
 # model_relay
 
-Servidor OpenCode pessoal acessível via Tailnet, sem exposição pública.
+Servidor OpenCode pessoal acessível via rede local ou Tailnet, sem exposição pública.
 
 ## O que é
 
-Este projeto permite rodar um servidor [OpenCode](https://opencode.ai) em um notebook pessoal (Linux/macOS/WSL) e acessá-lo de forma segura a partir de um notebook corporativo via [Tailscale](https://tailscale.com), sem expor nada na internet pública.
+Este projeto permite rodar um servidor [OpenCode](https://opencode.ai) em um notebook pessoal (Linux/macOS/WSL) e acessá-lo de forma segura a partir de um notebook corporativo via SSH tunnel (mesma rede WiFi) ou Tailscale, sem expor nada na internet pública.
 
 **Diagrama do fluxo:**
 
 ```
 ┌─────────────────────┐         Tailnet (privado)         ┌─────────────────────┐
-│   Notebook Pessoal  │ ◄──────────────────────────────── │ Notebook Corporativo│
+│   Notebook Pessoal  │ ◄────────────────────────────────► │ Notebook Corporativo│
 │   (servidor)        │    100.x.y.z:4096                │ (cliente)           │
 │                     │                                   │                     │
 │  ┌───────────────┐  │                                   │  ┌───────────────┐  │
-│  │opencode serve │  │                                   │  │ CLI ou Agent  │  │
-│  │ --hostname    │  │                                   │  │   ou Agent    │  │
-│  │ 100.x.y.z     │  │                                   │  └───────────────┘  │
-│  └───────────────┘  │                                   │                     │
-│         ▲           │                                   │  ┌───────────────┐  │
-│         │ bind      │                                   │  │  SSH tunnel   │  │
-│   Tailnet IP        │                                   │  │  (fallback)   │  │
-│   (não 0.0.0.0)     │                                   │  └───────────────┘  │
+│  │ opencode serve│  │                                   │  │ CLI ou Agent  │  │
+│  │ --hostname    │  │                                   │  └───────────────┘  │
+│  │ 100.x.y.z     │  │                                   │                     │
+│  └───────────────┘  │                                   │  ┌───────────────┐  │
+│         ▲           │                                   │  │ SSH tunnel    │  │
+│         │ bind      │                                   │  │ (fallback)    │  │
+│   Tailnet IP        │                                   │  └───────────────┘  │
+│   (não 0.0.0.0)     │                                   │                     │
 └─────────────────────┘                                   └─────────────────────┘
+```
+
+## Modos de Operação
+
+### Servidor: `serve` vs `web`
+
+| Comando | Uso | Acesso remoto CLI |
+|---------|-----|-------------------|
+| `opencode serve` | Headless/API server | Sim |
+| `opencode web` | Browser UI apenas | Não |
+
+Use `opencode serve` para permitir conexões do CLI remoto. O modo `web` continua útil apenas para a interface no navegador.
+
+### Cliente: Como conectar
+
+Do notebook corporativo, use:
+
+```powershell
+# 1. Inicie o tunnel SSH (mantenha aberto)
+ssh -N -L 4096:127.0.0.1:4096 pedro@192.168.15.17
+
+# 2. Em outro terminal, conecte o CLI ao servidor
+opencode attach http://127.0.0.1:4096
 ```
 
 ## Setup Rápido
@@ -47,93 +70,85 @@ export OPENCODE_SERVER_PASSWORD="senha-muito-segura-aqui"
 ./scripts/server/start-opencode-server.sh
 ```
 
-### 2. Notebook Corporativo
+### 2. Notebook Corporativo (mesma rede WiFi)
 
 ```powershell
 # Clone o repositório
 git clone https://github.com/pedro-chagas/model_relay.git
 cd model_relay
 
-# Descubra seu ambiente
-.\scripts\corp\check-corp-env.ps1
+# Inicie o tunnel SSH
+.\scripts\corp\connect-via-ssh-local.ps1 -ServerIp "192.168.15.17" -SshUser "pedro"
 
-# Acesse diretamente via Tailnet
-.\scripts\corp\connect-opencode.ps1 -ServerHost "100.73.193.45" -OpenBrowser
-
-# Ou use SSH tunnel se necessário
-.\scripts\corp\connect-opencode.ps1 -ServerHost "100.73.193.45" -UseSshTunnel -SshUser "pedro" -OpenBrowser
+# Mantenha esta janela aberta!
 ```
 
-## Decisões de Arquitetura
+**Em outra janela PowerShell:**
 
-### Acesso Direto vs SSH Tunnel
+```powershell
+# Conecte o CLI ao servidor remoto
+opencode attach http://127.0.0.1:4096
 
-| Cenário | Método | Quando usar |
-|---------|--------|-------------|
-| Tailscale OK nos dois | Acesso direto | Padrão. Mais simples, menos overhead. |
-| Corporate bloqueia Tailscale | SSH tunnel | Quando Tailscale não conecta no corp. |
-| Firewall restritivo no corp | SSH tunnel | Quando portas locais são bloqueadas. |
-| Política de segurança | SSH tunnel | Quando equipe de segurança prefere SSH. |
+# Agora você está usando o OpenCode do servidor pessoal
+```
 
-**Nota:** Para usar `opencode-remote` com `OPENCODE_API_URL`, o servidor precisa rodar em modo `serve`. O modo `web` continua útil para abrir a interface no navegador, mas ele responde HTML e faz o cliente remoto falhar ao tentar parsear JSON.
+## Como funciona
 
-**Nota:** A segurança principal vem de:
-1. Bind no IP Tailnet específico (não 0.0.0.0)
-2. Tailnet é uma rede privada criptografada
-3. Controle de acesso via Tailscale ACLs
-4. `OPENCODE_SERVER_PASSWORD` habilita HTTP basic auth em `serve` e `web`
+1. **Servidor** roda `opencode serve` em `127.0.0.1:4096` ou no IP Tailnet configurado.
+2. **SSH tunnel** conecta a porta local do corporativo à porta do servidor.
+3. **CLI remoto** usa `opencode attach` para se conectar ao tunnel.
+4. **API calls** fluem: CLI corp -> localhost:4096 -> SSH tunnel -> servidor:4096.
 
-### Por que não 0.0.0.0?
+## Por que não `opencode web`?
 
-Bind em 0.0.0.0 exporia o serviço em todas as interfaces de rede, incluindo:
-- WiFi pública
-- Ethernet corporativa
-- Qualquer rede que o notebook esteja conectado
+`opencode web` serve a interface web e responde HTML em rotas que o cliente remoto precisa ler como JSON. Isso causa erros como:
 
-Bind no IP Tailnet (100.x.x.x) garante que só dispositivos na sua tailnet podem alcançar o serviço.
+```text
+config.providers: SyntaxError: JSON Parse error: Unrecognized token '<'
+```
 
-### Por que não Tailscale Funnel?
+Use `opencode serve` no servidor e `opencode attach` no cliente.
 
-Funnel expõe o serviço na internet pública via um endpoint *.ts.net. Isso:
-- Quebra o requisito de "sem exposição pública"
-- Adiciona ataque surface desnecessário
-- Pode violar políticas corporativas
+## Validação
 
-## Como Parar o Servidor
-
-No notebook servidor, pressione `Ctrl+C` no terminal onde o servidor está rodando.
-
-Para garantir que não há processos órfãos:
+### Verificar que o servidor retorna JSON:
 
 ```bash
-pkill -f "opencode (serve|web)"
+curl http://127.0.0.1:4096/config/providers
 ```
 
-## Como Trocar Porta e Senha
+Deve retornar JSON com a configuração dos providers, não HTML.
 
-### Porta
+### Verificar que o attach funciona:
 
+```powershell
+opencode attach http://127.0.0.1:4096
+```
+
+## Como Parar
+
+**Servidor:**
 ```bash
-export OPENCODE_PORT="4097"  # ou qualquer porta livre
-./scripts/server/start-opencode-server.sh
+pkill -f "opencode serve"
 ```
+
+**Tunnel SSH:**
+Pressione `Ctrl+C` na janela do tunnel.
 
 ### Senha/Autenticação
 
 O servidor OpenCode suporta `OPENCODE_SERVER_PASSWORD` para HTTP basic auth. Mesmo com senha, mantenha:
 
 1. **Tailnet privada:** apenas dispositivos autorizados na sua tailnet acessam
-2. **Tailscale ACLs:** você pode restringir quais dispositivos falam com quais
+2. **Tailscale ACLs:** restrinja quais dispositivos falam com quais
 3. **Bind no IP Tailnet:** não exposto em outras interfaces
 
 Se precisar de autenticação adicional, considere:
 - Colocar nginx com basic auth na frente
-- Usar SSH tunnel (o tunelamento SSH é autenticado)
+- Usar SSH tunnel
 - Restringir via Tailscale ACLs
 
 ## Validação de Segurança
-
-Para confirmar que nada está exposto publicamente:
 
 ```bash
 # No notebook servidor, verifique em quais interfaces o serviço escuta
@@ -157,18 +172,13 @@ curl -v http://100.73.193.45:4096
 
 ## Ambiente Descoberto (Exemplo)
 
-Este projeto foi criado para um ambiente específico:
-
-| Componente | Valor Descoberto |
-|------------|------------------|
+| Componente | Valor |
+|------------|-------|
 | OS Servidor | Ubuntu 22.04 LTS |
-| Shell | zsh |
-| Tailscale | 1.96.4 (instalado) |
-| Tailnet IP | 100.73.193.45 |
-| MagicDNS | tracking-despesas.tail3e8d7c.ts.net |
-| OpenCode | 1.2.15 (instalado) |
-| Portas livres | 4096, 4097, 8080, 3000 |
-| Auth OpenCode | OpenCode Go API + OpenAI/Groq env vars |
+| IP Local | 192.168.15.17 |
+| OpenCode | 1.2.15 |
+| Porta | 4096 |
+| Auth | OpenAI, Groq, OpenCode Go |
 
 ## Licença
 
